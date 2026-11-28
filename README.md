@@ -11,8 +11,8 @@ A hands-on identity and access management lab built on **Okta (Integrator Free P
 - [Architecture](#architecture)
 - [Directory Design](#directory-design)
 - [Key Concepts Demonstrated](#key-concepts-demonstrated)
-- [Part 1 – Tenant and Directory Setup](#part-1--tenant-and-directory-setup)
-- [Part 2 – OIDC Integration](#part-2--oidc-integration)
+- [Phase 1 – Tenant and Directory Setup](#part-1--tenant-and-directory-setup)
+- [Phase 2 – OIDC Integration](#part-2--oidc-integration)
 - [Troubleshooting Log](#troubleshooting-log)
 - [Production Considerations](#production-considerations)
 - [Cleanup](#cleanup)
@@ -69,7 +69,7 @@ A hands-on identity and access management lab built on **Okta (Integrator Free P
 - **Least privilege:** only Engineering is assigned the app; the redirect URI is a single exact URL with wildcards off; the Device Authorization grant is not enabled; Self Service is disabled.
 ---
  
-## Part 1 – Tenant and Directory Setup
+## Phase 1 – Tenant and Directory Setup
  
 ### 1. Custom domain and admin email
  
@@ -125,7 +125,7 @@ The org's default **authenticator enrollment policy** required each user to enro
  
 ---
  
-## Part 2 – OIDC Integration
+## Phase 2 – OIDC Integration
  
 **Goal:** sign a user in to an application over OpenID Connect and inspect the ID token Okta issues.
  
