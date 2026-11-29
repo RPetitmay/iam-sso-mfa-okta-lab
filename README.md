@@ -13,6 +13,7 @@ A hands-on identity and access management lab built on **Okta (Integrator Free P
 - [Key Concepts Demonstrated](#key-concepts-demonstrated)
 - [Phase 1 – Tenant and Directory Setup](#part-1--tenant-and-directory-setup)
 - [Phase 2 – OIDC Integration](#part-2--oidc-integration)
+- [Part 3 – SAML Integration](#part-3--saml-integration)
 - [Troubleshooting Log](#troubleshooting-log)
 - [Production Considerations](#production-considerations)
 - [Cleanup](#cleanup)
@@ -29,7 +30,7 @@ A hands-on identity and access management lab built on **Okta (Integrator Free P
 |---|---|
 | Tenant, custom domain, and directory | ✅ Complete |
 | OIDC integration (OIDC Debugger) | ✅ Complete |
-| SAML integration | ⬜ Planned |
+| SAML integration (SAML Test Lab) | ✅ Complete |
 | Group-based authentication policies (stricter MFA for IT_Admins) | ⬜ Planned |
 | Joiner / mover / leaver automation (SCIM / API) | ⬜ Planned |
  
@@ -230,7 +231,125 @@ Carol is not assigned the app, so Okta blocked the request with a 400 `access_de
 Request ──▶ [1] App assignment ──▶ [2] Authentication policy ──▶ [3] Auth server access policy ──▶ Token
               (Carol fails here)      (how strong is MFA?)          (which grants/scopes allowed?)
 ```
- 
+ ---
+
+## Part 3 – SAML Integration
+
+**Goal:** sign a user in to an application over SAML 2.0, inspect the assertion Okta issues, and compare it with the OIDC ID token from Part 2.
+
+The service provider (SP) is **sptest.iamshowcase.com**, a free SAML test site that brands itself "RSA Test Service Provider" and displays the assertion it receives.
+
+### 1. Baseline before the change
+
+Captured before creating the app, so the effect is visible afterward:
+
+- The **Any two factors** app sign-in policy had 4 apps.
+- **Engineering** had one assigned app, OIDC Debugger Lab.
+
+![Policy apps before](screenshots/before-auth-policy-apps.png)
+![Engineering apps before](screenshots/before-engineering-apps.png)
+
+### 2. SP metadata
+
+SAML trust starts with an exchange of metadata. The SP's metadata file supplied the values Okta needs:
+
+| SP metadata value | Used in Okta as |
+|---|---|
+| `entityID="IAMShowcase"` | Audience URI (SP Entity ID) |
+| ACS (HTTP-POST): `https://sptest.iamshowcase.com/acs` | Single sign-on URL, also Recipient and Destination |
+| `WantAssertionsSigned="true"` | Assertion Signature: Signed |
+| `AuthnRequestsSigned="false"` | Signed Requests: off |
+| NameID formats: `unspecified`, `emailAddress` | Name ID format: EmailAddress |
+
+Okta's IdP metadata was then downloaded as an XML file and uploaded to the SP to complete the exchange.
+
+### 3. App integration
+
+**Applications → Create App Integration → SAML 2.0**
+
+| Setting | Value | Reason |
+|---|---|---|
+| Name | SAML Test Lab | — |
+| Single sign-on URL | `https://sptest.iamshowcase.com/acs` | Copied from SP metadata |
+| Audience URI | `IAMShowcase` | Must match the SP Entity ID exactly |
+| Name ID format / username | EmailAddress / Okta email | SP supports it |
+| Response and assertion signature | Signed (RSA-SHA256, SHA256) | SP requires signed assertions |
+| Assertion encryption | Unencrypted | SP metadata publishes no encryption certificate |
+| Single Logout / Signed Requests | Off | SP does not offer them |
+| Authentication context class | PasswordProtectedTransport | Okta default |
+| Assignment | Group: **Engineering** | Group-based access control |
+| Self Service | Disabled | Access is admin-granted |
+
+![SAML app settings](screenshots/saml-app-settings.png)
+
+### 4. Attribute statements
+
+Configured under the app's **Sign On** tab, using the legacy attribute tables:
+
+| Attribute | Value |
+|---|---|
+| `email` | `user.email` |
+| `firstName` | `user.firstName` |
+| `lastName` | `user.lastName` |
+
+**Group attribute:** `groups`, filter **Equals** `Engineering`.
+
+![SAML attribute statements](screenshots/saml-attributes.png)
+![SAML assignments](screenshots/saml-assignments.png)
+
+### 5. Authentication policy
+
+The app landed on the same **Any two factors** policy as OIDC Debugger Lab, which now has 5 apps. The Engineering Access rule from Part 2 therefore applies here too: two factors with a phishing-resistant possession factor, and re-authentication every hour for Engineering members.
+
+![Policy apps after](screenshots/after-auth-policy-apps.png)
+![Engineering apps after](screenshots/after-engineering-apps.png)
+
+### 6. Results
+
+#### ✅ Kenny (Engineering): signed in
+
+Kenny started from the test SP, authenticated at Okta, completed MFA, and was returned to the SP, which displayed his assertion.
+
+| Assertion element | Value |
+|---|---|
+| NameID | Kenny's email (domain redacted), format `emailAddress` |
+| `firstName` / `lastName` | Kenny / Vital |
+| `email` | Kenny's email (domain redacted) |
+| `groups` | `Engineering` |
+| AuthnContextClassRef | `PasswordProtectedTransport` |
+
+![Assertion subject](screenshots/saml-assertion-subject.png)
+![Assertion authentication details](screenshots/saml-assertion-authn.png)
+![Assertion attributes](screenshots/saml-assertion-attributes.png)
+
+#### ❌ Carol (Sales): denied
+
+Carol is not assigned the app. Okta's sign-in page shows "User is not assigned to this application." The System Log records `app.generic.unauth_app_access_attempt`, outcome FAILURE, severity WARN, target SAML Test Lab. This is the same event type as the OIDC denial in Part 2.
+
+![Carol denied](screenshots/saml-carol-denied.png)
+![System Log entry](screenshots/saml-system-log-failure.png)
+
+### 7. OIDC vs SAML in this lab
+
+| | OIDC (Part 2) | SAML (Part 3) |
+|---|---|---|
+| Artifact | ID token (signed JWT) | Assertion (signed XML) |
+| App identifier | Client ID | Entity ID / Audience (`IAMShowcase`) |
+| Return endpoint | Redirect URI | ACS URL |
+| Trust setup | Client registered in Okta; redirect URI allow-listed | Metadata exchanged both ways |
+| Groups | `groups` claim, filter `.*`: returned `Engineering` and `Everyone` | Group attribute, filter Equals `Engineering`: returned `Engineering` only |
+| MFA evidence in the artifact | `amr`: `pwd`, `pop`, `mfa` | AuthnContext: `PasswordProtectedTransport` (no MFA indication) |
+| Layers a request must pass | App assignment, authentication policy, authorization server access policy | App assignment, authentication policy |
+| Denial for an unassigned user | 400 page: "User is not assigned to the client application" | Okta sign-in page: "User is not assigned to this application" |
+| Typical use | Modern web, mobile, and API-backed apps | Enterprise and legacy web apps |
+
+### 8. Takeaways
+
+- **Okta enforced MFA, but the SAML assertion doesn't prove it.** Kenny completed MFA, yet the assertion only states password-protected transport. The OIDC token's `amr` did record it. An SP that must verify MFA can't rely on this assertion alone.
+- **A narrow group filter returns less.** The OIDC `.*` filter leaked `Everyone`; the SAML "Equals Engineering" filter sent only the group the app needs.
+- **Assignment is checked first in both protocols.** Carol is denied the same way, with the same System Log event.
+- **One policy now covers more apps.** Adding the SAML app to the shared policy means a change to the Engineering Access rule affects both apps and three Okta system apps.
+- **Matching values matter.** The Audience and ACS URL were copied from the SP metadata, since a mismatch there is the most common SAML failure.
 ---
  
 ## Troubleshooting Log
@@ -309,11 +428,15 @@ Real issues hit while building this lab: the symptom, the root cause, and the fi
 - Separate admin accounts from day-to-day accounts; require phishing-resistant MFA for all admins.
 - Forward the Okta System Log to a SIEM for alerting on failed policy evaluations and admin changes.
 - Keep a break-glass admin account with documented recovery steps.
+- Encrypt SAML assertions when the SP supports it, and use signed authentication requests.
+- Rotate the SAML signing certificate before it expires (this lab's certificates expire in 2036) and document the rotation steps.
+- Use narrow group attribute filters; send only the groups an app needs.
+- If an SP must verify MFA, confirm what the IdP can assert; the authentication context here did not indicate it.
+- A free public test SP is fine for a lab, but real SPs should be onboarded through the vendor's SAML documentation or an Okta Integration Network app.
 ## Cleanup
  
-After the lab: delete the test users, remove the `*@<domain>` catch-all forwarding, and delete the OIDC app and unused policies.
- 
+After the lab: delete the test users, remove the `*@<domain>` catch-all forwarding, and delete the OIDC and SAML apps and any unused policies.
+
 ## Tools
  
-Okta Integrator Free Plan · OIDC Debugger · jwt.io · Namecheap (custom domain + email forwarding)
- 
+Okta Integrator Free Plan · OIDC Debugger · sptest.iamshowcase.com (SAML test SP) · jwt.io · Namecheap (custom domain + email forwarding)
