@@ -23,7 +23,6 @@ A hands-on identity and access management lab built on **Okta (Integrator Free P
 - Stand up an identity provider (IdP) with a structured directory
 - Integrate applications using **OIDC** and **SAML**
 - Enforce **MFA with phishing-resistant possession factors** and group-based access policies
-- Automate the **identity lifecycle** (joiner / mover / leaver)
 - Document design decisions and troubleshooting like a production rollout
 ## Progress
  
