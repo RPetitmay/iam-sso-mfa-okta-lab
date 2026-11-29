@@ -37,16 +37,16 @@ A hands-on identity and access management lab built on **Okta (Integrator Free P
 ## Architecture
  
 ```
- ┌──────────────┐   1. sign-in request    ┌──────────────────────┐
- │   User        │ ─────────────────────▶ │  Okta (IdP)          │
- │ (Kenny, Eng)  │                         │  ─ Directory/Groups  │
+ ┌──────────────┐   1. sign-in request     ┌──────────────────────┐
+ │   User       │ ─────────────────────▶   │  Okta (IdP)          │
+ │ (Kenny, Eng) │                          │  ─ Directory/Groups  │
  └──────────────┘ ◀── 3. ID token ──────── │  ─ Auth policies     │
         │                                  │  ─ Auth server       │
         │ 4. token presented               └──────────────────────┘
         ▼                                            ▲
  ┌──────────────┐        2. MFA (FastPass / passkey) │
- │ App (SP)      │ ───────────────────────────────────┘
- │ OIDC Debugger │
+ │ App (SP)     │ ───────────────────────────────────┘
+ │ OIDC Debugger│
  └──────────────┘
 ```
  
