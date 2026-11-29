@@ -1,6 +1,6 @@
-# IAM SSO & Lifecycle Lab
+# IAM SSO & Access Control Lab
  
-A hands-on identity and access management lab built on **Okta (Integrator Free Plan)**. It covers single sign-on over OIDC and SAML, MFA and authentication policy, group-based access control, and automated joiner/mover/leaver provisioning.
+A hands-on identity and access management lab built on **Okta (Integrator Free Plan)**. It covers single sign-on over OIDC and SAML, MFA and authentication policy, group-based access control.
  
 > All users, groups, and data in this lab are fictional. Org URLs, the custom domain, client IDs, and tokens are redacted.
  
@@ -33,7 +33,6 @@ A hands-on identity and access management lab built on **Okta (Integrator Free P
 | OIDC integration (OIDC Debugger) | ✅ Complete |
 | SAML integration (SAML Test Lab) | ✅ Complete |
 | Group-based authentication policies (stricter MFA for IT_Admins) | ✅ Complete |
-| Joiner / mover / leaver automation (SCIM / API) | ⬜ Planned |
  
 ## Architecture
  
