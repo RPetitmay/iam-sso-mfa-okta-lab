@@ -13,8 +13,8 @@ A hands-on identity and access management lab built on **Okta (Integrator Free P
 - [Key Concepts Demonstrated](#key-concepts-demonstrated)
 - [Phase 1 – Tenant and Directory Setup](#part-1--tenant-and-directory-setup)
 - [Phase 2 – OIDC Integration](#part-2--oidc-integration)
-- [Part 3 – SAML Integration](#part-3--saml-integration)
-- [Part 4 – Group-Based Authentication Policies](#part-4--group-based-authentication-policies)
+- [Phase 3 – SAML Integration](#part-3--saml-integration)
+- [Phase 4 – Group-Based Authentication Policies](#part-4--group-based-authentication-policies)
 - [Troubleshooting Log](#troubleshooting-log)
 - [Production Considerations](#production-considerations)
 - [Cleanup](#cleanup)
@@ -234,7 +234,7 @@ Request ──▶ [1] App assignment ──▶ [2] Authentication policy ──�
 ```
  ---
 
-## Part 3 – SAML Integration
+## Phase 3 – SAML Integration
 
 **Goal:** sign a user in to an application over SAML 2.0, inspect the assertion Okta issues, and compare it with the OIDC ID token from Part 2.
 
@@ -353,7 +353,7 @@ Carol is not assigned the app. Okta's sign-in page shows "User is not assigned t
 - **Matching values matter.** The Audience and ACS URL were copied from the SP metadata, since a mismatch there is the most common SAML failure.
 ---
 
-## Part 4 – Group-Based Authentication Policies
+## Phase 4 – Group-Based Authentication Policies
 
 **Goal:** require stronger authentication for one group (IT_Admins) than for everyone else, without changing what other users experience.
 
