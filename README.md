@@ -60,7 +60,7 @@ A hands-on identity and access management lab built on **Okta (Integrator Free P
  
 ## Key Concepts Demonstrated
  
-- **Authentication vs. authorization:** Okta proves *who* Kenny is (password plus a possession factor), then policy decides *what* he can access.
+- **Authentication vs. Authorization:** Okta proves *who* Kenny is (password plus a possession factor), then policy decides *what* he can access.
 - **Three layers of access control.** A request must pass all three:
   1. **App assignment:** is the user assigned the app (via group)?
   2. **Authentication policy:** how strongly must they authenticate?
