@@ -14,6 +14,7 @@ A hands-on identity and access management lab built on **Okta (Integrator Free P
 - [Phase 1 – Tenant and Directory Setup](#part-1--tenant-and-directory-setup)
 - [Phase 2 – OIDC Integration](#part-2--oidc-integration)
 - [Part 3 – SAML Integration](#part-3--saml-integration)
+- [Part 4 – Group-Based Authentication Policies](#part-4--group-based-authentication-policies)
 - [Troubleshooting Log](#troubleshooting-log)
 - [Production Considerations](#production-considerations)
 - [Cleanup](#cleanup)
@@ -31,7 +32,7 @@ A hands-on identity and access management lab built on **Okta (Integrator Free P
 | Tenant, custom domain, and directory | ✅ Complete |
 | OIDC integration (OIDC Debugger) | ✅ Complete |
 | SAML integration (SAML Test Lab) | ✅ Complete |
-| Group-based authentication policies (stricter MFA for IT_Admins) | ⬜ Planned |
+| Group-based authentication policies (stricter MFA for IT_Admins) | ✅ Complete |
 | Joiner / mover / leaver automation (SCIM / API) | ⬜ Planned |
  
 ## Architecture
@@ -351,7 +352,87 @@ Carol is not assigned the app. Okta's sign-in page shows "User is not assigned t
 - **One policy now covers more apps.** Adding the SAML app to the shared policy means a change to the Engineering Access rule affects both apps and three Okta system apps.
 - **Matching values matter.** The Audience and ACS URL were copied from the SP metadata, since a mismatch there is the most common SAML failure.
 ---
- 
+
+## Part 4 – Group-Based Authentication Policies
+
+**Goal:** require stronger authentication for one group (IT_Admins) than for everyone else, without changing what other users experience.
+
+### 1. Baseline before the change
+
+**Test user:** Dana Lee, the only member of **IT_Admins**.
+
+Captured before building the rule:
+
+- The **Okta Dashboard** has its own app sign-in policy, separate from the **Any two factors** policy used by the OIDC and SAML apps. The Dashboard policy protects 1 app.
+- That policy has a single **Catch-all** rule: any 2 factor types, re-authentication every 12 hours, and **Okta Verify - TOTP** accepted as the second factor. The only possession constraint is "Require user interaction".
+- Dana's sign-in therefore offered **Enter a code** (a six-digit Okta Verify code), which can be phished.
+
+![App sign-in policies](screenshots/app-signin-policies.png)
+![Dashboard policy rules before](screenshots/before-dashboard-policy-rules.png)
+![Dana sign-in before](screenshots/before-dana-signin.png)
+![IT_Admins group](screenshots/before-it-admins-group.png)
+![IT_Admins apps](screenshots/before-it-admins-apps.png)
+
+### 2. Passkey enrollment
+
+A phishing-resistant rule only works if the user has a phishing-resistant factor. Before adding the rule, Dana enrolled a **passkey** (iCloud Keychain) alongside Okta Verify (iPhone), so the rule would not lock her out.
+
+![Passkey setup](screenshots/dana-passkey-setup.png)
+![Passkey enrolled](screenshots/dana-passkey-enrolled.png)
+
+Dana then signed out and back in. Her options were Password, Passkey and Okta Verify code, and the passkey sign-in succeeded. This confirmed the passkey worked before the rule existed.
+
+### 3. The rule
+
+Added to the **Okta Dashboard** policy (not the Okta Admin Console policy, which was left untouched).
+
+| Setting | Value |
+|---|---|
+| Rule name | IT Admins Strict |
+| IF | Group membership includes `IT_Admins` |
+| THEN | Allowed after successful authentication, **any 2 factor types** |
+| Possession factor constraints | **Phishing resistant** and Require user interaction (any interaction) |
+| Authentication methods | Allow any method that can be used to meet the requirement |
+| Re-authentication | Every **30 minutes** |
+| Priority | **1**, above the Catch-all |
+
+![Rule conditions](screenshots/itadmins-rule-conditions.png)
+![Rule requirements](screenshots/itadmins-rule-requirements.png)
+![Rule re-authentication](screenshots/itadmins-rule-reauth.png)
+![Dashboard policy rules after](screenshots/after-dashboard-policy-rules.png)
+
+Rule order matters. Okta evaluates rules from the top and stops at the first match, so a group rule placed below the Catch-all would never apply.
+
+### 4. Results
+
+#### ✅ Dana (IT_Admins): code option removed, passkey works
+
+After the rule, Dana's verification screen offered **Passkey** and **Password** only. The Okta Verify code option was gone. She signed in with her passkey and reached her dashboard.
+
+![Dana sign-in after](screenshots/after-dana-signin.png)
+
+#### ✅ Kenny (Engineering): unchanged
+
+Kenny is not in IT_Admins, so he falls through to the Catch-all. His screen still offers **Enter a code**, Passkey and Password. This shows the rule is scoped to the group and does not affect other users.
+
+![Control sign-in](screenshots/after-control-signin.png)
+
+### 5. Before and after
+
+| | IT Admins Strict | Catch-all (everyone else) |
+|---|---|---|
+| Applies to | Group `IT_Admins` | Any request |
+| Second factor accepted | FastPass or Passkey | TOTP, FastPass or Passkey |
+| Phishing resistant required | Yes | No |
+| Re-authentication | Every 30 minutes | Every 12 hours |
+
+### 6. Takeaways
+
+- **Group-scoped rules change one population only.** Dana lost the code option; Kenny kept it.
+- **Enroll the stronger factor before enforcing it.** Dana had a working passkey first, so the rule could not lock her out.
+- **Different apps can sit on different policies.** The Okta Dashboard policy was weaker than the Any two factors policy used by the apps in Parts 2 and 3. Checking which policy actually covers an app matters more than assuming one default applies everywhere.
+- **Scope of this rule.** It governs sign-in to the Okta Dashboard. The Okta Admin Console has its own policy, which this lab did not change.
+- **Not tested:** the 30-minute re-authentication interval was configured but not observed in the lab. 
 ## Troubleshooting Log
  
 Real issues hit while building this lab: the symptom, the root cause, and the fix.
@@ -433,6 +514,10 @@ Real issues hit while building this lab: the symptom, the root cause, and the fi
 - Use narrow group attribute filters; send only the groups an app needs.
 - If an SP must verify MFA, confirm what the IdP can assert; the authentication context here did not indicate it.
 - A free public test SP is fine for a lab, but real SPs should be onboarded through the vendor's SAML documentation or an Okta Integration Network app.
+- Enforce phishing-resistant authentication for administrators, and enroll at least two phishing-resistant factors per admin (for example, two passkeys) plus a documented recovery path, so losing one device does not lock an admin out.
+- Review every app sign-in policy, including the ones attached to Okta's own apps; do not assume the strongest policy covers everything.
+- Keep a break-glass admin account that is excluded from group-scoped rules and is monitored and alarmed.
+- Use "Require device passcode or biometric user verification" for admin rules when all admin devices support it.
 ## Cleanup
  
 After the lab: delete the test users, remove the `*@<domain>` catch-all forwarding, and delete the OIDC and SAML apps and any unused policies.
